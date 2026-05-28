@@ -1,19 +1,14 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { MONTHS, CATEGORIES, loadFromStorage, saveToStorage } from './data'
+
 import Modal from './components/Modal'
 import DeleteConfirm from './components/DeleteConfirm'
+
 import Dashboard from './pages/Dashboard'
 import Transactions from './pages/Transactions'
 import Analytics from './pages/Analytics'
 import YearView from './pages/YearView'
-
-const TABS = [
-  { id: 'dashboard', icon: '⊞', label: 'Dashboard' },
-  { id: 'transactions', icon: '≡', label: 'Transactions' },
-  { id: 'analytics', icon: '◈', label: 'Analytics' },
-  { id: 'yearly', icon: '◉', label: 'Year View' },
-]
 
 const YEARS = [
   2026,
@@ -28,215 +23,289 @@ const YEARS = [
   2035,
 ]
 
+const TABS = [
+  { id: 'dashboard', icon: '⊞', label: 'Dashboard' },
+  { id: 'transactions', icon: '≡', label: 'Transactions' },
+  { id: 'analytics', icon: '◈', label: 'Analytics' },
+  { id: 'yearly', icon: '◉', label: 'Year View' },
+]
+
 export default function App() {
+
   const [txns, setTxns] = useState(loadFromStorage)
-  const [dark, setDark] = useState(() => localStorage.getItem('bloom_dark') === '1')
+
+  const [dark, setDark] = useState(
+    () => localStorage.getItem('bloom_dark') === '1'
+  )
+
   const [tab, setTab] = useState('dashboard')
-  const [filterMonth, setFilterMonth] = useState(new Date().getMonth())
+
+  const [filterMonth, setFilterMonth] = useState(
+    new Date().getMonth()
+  )
+
   const [filterYear, setFilterYear] = useState(2026)
 
   const [modal, setModal] = useState(null)
+
+  const [deleteConfirm, setDeleteConfirm] = useState(null)
 
   const [form, setForm] = useState({
     type: 'expense',
     name: '',
     amount: '',
     category: CATEGORIES[0],
-    date: new Date().toISOString().slice(0, 10),
+    date: '2026-01-01',
   })
 
-  const [deleteConfirm, setDeleteConfirm] = useState(null)
-
-  // Persist
+  // SAVE TO LOCAL STORAGE
   useEffect(() => {
     saveToStorage(txns)
   }, [txns])
 
+  // DARK MODE
   useEffect(() => {
     localStorage.setItem('bloom_dark', dark ? '1' : '0')
-    document.documentElement.classList.toggle('dark', dark)
+
+    document.documentElement.classList.toggle(
+      'dark',
+      dark
+    )
   }, [dark])
 
-  // Derived data
-  const monthTxns = useMemo(
-    () => txns.filter((t) => t.month === filterMonth && t.year === filterYear),
-    [txns, filterMonth, filterYear]
-  )
+  // FILTERED DATA
+  const monthTxns = useMemo(() => {
+    return txns.filter(
+      (t) =>
+        t.month === filterMonth &&
+        t.year === filterYear
+    )
+  }, [txns, filterMonth, filterYear])
 
-  const yearTxns = useMemo(
-    () => txns.filter((t) => t.year === filterYear),
-    [txns, filterYear]
-  )
+  const yearTxns = useMemo(() => {
+    return txns.filter(
+      (t) => t.year === filterYear
+    )
+  }, [txns, filterYear])
 
-  const monthIncome = useMemo(
-    () =>
-      monthTxns
-        .filter((t) => t.type === 'income')
-        .reduce((s, t) => s + t.amount, 0),
-    [monthTxns]
-  )
+  // TOTALS
+  const monthIncome = useMemo(() => {
+    return monthTxns
+      .filter((t) => t.type === 'income')
+      .reduce((s, t) => s + t.amount, 0)
+  }, [monthTxns])
 
-  const monthExpense = useMemo(
-    () =>
-      monthTxns
-        .filter((t) => t.type === 'expense')
-        .reduce((s, t) => s + t.amount, 0),
-    [monthTxns]
-  )
+  const monthExpense = useMemo(() => {
+    return monthTxns
+      .filter((t) => t.type === 'expense')
+      .reduce((s, t) => s + t.amount, 0)
+  }, [monthTxns])
 
-  const monthBalance = monthIncome - monthExpense
+  const monthBalance =
+    monthIncome - monthExpense
 
-  const yearIncome = useMemo(
-    () =>
-      yearTxns
-        .filter((t) => t.type === 'income')
-        .reduce((s, t) => s + t.amount, 0),
-    [yearTxns]
-  )
+  const yearIncome = useMemo(() => {
+    return yearTxns
+      .filter((t) => t.type === 'income')
+      .reduce((s, t) => s + t.amount, 0)
+  }, [yearTxns])
 
-  const yearExpense = useMemo(
-    () =>
-      yearTxns
-        .filter((t) => t.type === 'expense')
-        .reduce((s, t) => s + t.amount, 0),
-    [yearTxns]
-  )
+  const yearExpense = useMemo(() => {
+    return yearTxns
+      .filter((t) => t.type === 'expense')
+      .reduce((s, t) => s + t.amount, 0)
+  }, [yearTxns])
 
-  const yearBalance = yearIncome - yearExpense
+  const yearBalance =
+    yearIncome - yearExpense
 
-  const chartData = useMemo(
-    () =>
-      MONTHS.map((label, i) => {
-        const mt = yearTxns.filter((t) => t.month === i)
+  // CHARTS
+  const chartData = useMemo(() => {
+    return MONTHS.map((label, i) => {
 
-        return {
-          name: label,
-          Income: mt
-            .filter((t) => t.type === 'income')
-            .reduce((s, t) => s + t.amount, 0),
+      const mt = yearTxns.filter(
+        (t) => t.month === i
+      )
 
-          Expenses: mt
-            .filter((t) => t.type === 'expense')
-            .reduce((s, t) => s + t.amount, 0),
-        }
-      }),
-    [yearTxns]
-  )
+      return {
+        name: label,
 
-  const savingsData = useMemo(
-    () =>
-      MONTHS.map((label, i) => {
-        const mt = yearTxns.filter((t) => t.month === i)
-
-        const inc = mt
+        Income: mt
           .filter((t) => t.type === 'income')
-          .reduce((s, t) => s + t.amount, 0)
+          .reduce((s, t) => s + t.amount, 0),
 
-        const exp = mt
+        Expenses: mt
           .filter((t) => t.type === 'expense')
-          .reduce((s, t) => s + t.amount, 0)
+          .reduce((s, t) => s + t.amount, 0),
+      }
+    })
+  }, [yearTxns])
 
-        return {
-          name: label,
-          Savings: inc - exp,
-        }
-      }),
-    [yearTxns]
-  )
+  const savingsData = useMemo(() => {
+    return MONTHS.map((label, i) => {
 
+      const mt = yearTxns.filter(
+        (t) => t.month === i
+      )
+
+      const inc = mt
+        .filter((t) => t.type === 'income')
+        .reduce((s, t) => s + t.amount, 0)
+
+      const exp = mt
+        .filter((t) => t.type === 'expense')
+        .reduce((s, t) => s + t.amount, 0)
+
+      return {
+        name: label,
+        Savings: inc - exp,
+      }
+    })
+  }, [yearTxns])
+
+  // CATEGORY DATA
   const categoryData = useMemo(() => {
+
     const map = {}
 
     monthTxns
       .filter((t) => t.type === 'expense')
       .forEach((t) => {
-        map[t.category] = (map[t.category] || 0) + t.amount
+        map[t.category] =
+          (map[t.category] || 0) + t.amount
       })
 
-    return Object.entries(map).map(([name, value]) => ({
-      name,
-      value,
-    }))
+    return Object.entries(map).map(
+      ([name, value]) => ({
+        name,
+        value,
+      })
+    )
+
   }, [monthTxns])
 
-  // CRUD
-function openAdd(type = 'expense') {
-  setForm({
-    type,
-    name: '',
-    amount: '',
-    category: CATEGORIES[0],
-    date: `${filterYear}-${String(filterMonth + 1).padStart(2, '0')}-01`,
-  })
+  // ADD TRANSACTION
+  function openAdd(type = 'expense') {
 
-  setModal({ mode: 'add' })
-}
+    setForm({
+      type,
+      name: '',
+      amount: '',
+      category: CATEGORIES[0],
+      date: `${filterYear}-${String(
+        filterMonth + 1
+      ).padStart(2, '0')}-01`,
+    })
 
+    setModal({
+      mode: 'add',
+    })
+  }
 
-
+  // EDIT TRANSACTION
   function openEdit(txn) {
+
     setForm({
       type: txn.type,
       name: txn.name,
       amount: String(txn.amount),
-      category: txn.category || CATEGORIES[0],
+      category:
+        txn.category || CATEGORIES[0],
       date: txn.date,
     })
 
-    setModal({ mode: 'edit', txn })
+    setModal({
+      mode: 'edit',
+      txn,
+    })
   }
 
+  // SAVE TRANSACTION
   function submitForm() {
-    if (!form.name.trim() || !form.amount) return
+
+    if (
+      !form.name.trim() ||
+      !form.amount
+    ) {
+      return
+    }
 
     const d = new Date(form.date)
 
     const entry = {
-      id: modal.mode === 'edit' ? modal.txn.id : Date.now(),
+      id:
+        modal?.mode === 'edit'
+          ? modal.txn.id
+          : Date.now(),
+
       type: form.type,
+
       name: form.name.trim(),
-      amount: parseFloat(form.amount),
-      category: form.type === 'expense' ? form.category : null,
+
+      amount: Number(form.amount),
+
+      category:
+        form.type === 'expense'
+          ? form.category
+          : null,
+
       month: d.getMonth(),
+
       year: d.getFullYear(),
+
       date: form.date,
     }
 
-    if (modal.mode === 'edit') {
+    if (modal?.mode === 'edit') {
+
       setTxns((prev) =>
-        prev.map((t) => (t.id === entry.id ? entry : t))
+        prev.map((t) =>
+          t.id === entry.id
+            ? entry
+            : t
+        )
       )
+
     } else {
-      setTxns((prev) => [...prev, entry])
+
+      setTxns((prev) => [
+        ...prev,
+        entry,
+      ])
     }
 
     setModal(null)
   }
 
+  // DELETE
   function deleteTxn(id) {
-    setTxns((prev) => prev.filter((t) => t.id !== id))
+
+    setTxns((prev) =>
+      prev.filter((t) => t.id !== id)
+    )
+
     setDeleteConfirm(null)
   }
 
-  // Theme classes
+  // THEME
   const bg = dark
     ? 'bg-gray-950 text-pink-100'
     : 'bg-rose-50 text-rose-900'
-
-  const card = dark
-    ? 'bg-gray-900 border border-pink-900/40'
-    : 'bg-white/80 border border-pink-100 backdrop-blur'
 
   const muted = dark
     ? 'text-pink-300/60'
     : 'text-rose-400'
 
+  const card = dark
+    ? 'bg-gray-900 border border-pink-900/40'
+    : 'bg-white border border-pink-100'
+
   const btnPrimary =
-    'bg-gradient-to-r from-pink-500 to-rose-500 text-white font-bold rounded-xl px-5 py-2 hover:opacity-90 active:scale-95 transition-all shadow-lg shadow-pink-200/50'
+    'bg-pink-500 text-white px-4 py-2 rounded-xl font-bold'
 
   const btnGhost = dark
-    ? 'border border-pink-800 text-pink-300 rounded-xl px-4 py-2 hover:bg-pink-900/30 transition-all font-bold'
-    : 'border border-pink-200 text-rose-500 rounded-xl px-4 py-2 hover:bg-pink-50 transition-all font-bold'
+    ? 'border border-pink-800 text-pink-300 rounded-xl px-4 py-2'
+    : 'border border-pink-200 text-rose-500 rounded-xl px-4 py-2'
 
   const sharedProps = {
     dark,
@@ -247,51 +316,39 @@ function openAdd(type = 'expense') {
   }
 
   return (
-    <div className={`min-h-screen font-nunito transition-colors duration-300 ${bg}`}>
 
-      {/* Header */}
-      <header
-        className={`sticky top-0 z-30 backdrop-blur-md border-b px-4 py-3 flex items-center justify-between ${
-          dark
-            ? 'bg-gray-950/90 border-pink-900/30'
-            : 'bg-rose-50/90 border-pink-100'
-        }`}
-      >
-        <div className="flex items-center gap-2">
-          <span className="text-2xl">🌸</span>
+    <div className={`min-h-screen ${bg}`}>
 
-          <div>
-            <h1
-              className="font-black text-lg leading-none"
-              style={{
-                background: 'linear-gradient(135deg,#ec4899,#f43f5e)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-              }}
-            >
-              Bloom Tracker
-            </h1>
+      {/* HEADER */}
+      <header className="sticky top-0 z-20 px-4 py-3 border-b flex justify-between items-center">
 
-            <p className={`text-[10px] ${muted}`}>
-              Your financial garden
-            </p>
-          </div>
+        <div>
+          <h1 className="text-2xl font-black text-pink-500">
+            🌸 Bloom Tracker
+          </h1>
+
+          <p className={`text-xs ${muted}`}>
+            Your financial garden
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex gap-2 items-center">
 
-          {/* YEAR SELECT */}
+          {/* YEAR */}
           <select
             value={filterYear}
-            onChange={(e) => setFilterYear(Number(e.target.value))}
-            className={`text-xs rounded-lg px-2 py-1 border outline-none ${
-              dark
-                ? 'bg-gray-800 border-pink-800 text-pink-100'
-                : 'bg-pink-50 border-pink-200 text-rose-800'
-            }`}
+            onChange={(e) =>
+              setFilterYear(
+                Number(e.target.value)
+              )
+            }
+            className="border rounded-lg px-2 py-1"
           >
             {YEARS.map((y) => (
-              <option key={y} value={y}>
+              <option
+                key={y}
+                value={y}
+              >
                 {y}
               </option>
             ))}
@@ -299,55 +356,40 @@ function openAdd(type = 'expense') {
 
           {/* DARK MODE */}
           <button
-            onClick={() => setDark((d) => !d)}
-            className={`w-9 h-9 rounded-full flex items-center justify-center text-lg transition-colors ${
-              dark
-                ? 'bg-pink-900/40 text-yellow-300'
-                : 'bg-pink-100 text-rose-500'
-            }`}
+            onClick={() =>
+              setDark((d) => !d)
+            }
+            className="text-xl"
           >
             {dark ? '☀' : '🌙'}
           </button>
         </div>
       </header>
 
-      {/* Navigation */}
-      <nav
-        className={`sticky top-[57px] z-20 backdrop-blur-md border-b flex overflow-x-auto no-scrollbar ${
-          dark
-            ? 'bg-gray-950/90 border-pink-900/30'
-            : 'bg-rose-50/90 border-pink-100'
-        }`}
-      >
+      {/* NAVIGATION */}
+      <nav className="flex border-b">
+
         {TABS.map((t) => (
+
           <button
             key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`flex-1 min-w-[80px] py-2.5 text-xs font-bold transition-all relative whitespace-nowrap px-2 ${
-              tab === t.id ? 'text-pink-500' : muted
+            onClick={() =>
+              setTab(t.id)
+            }
+            className={`flex-1 py-3 text-sm font-bold ${
+              tab === t.id
+                ? 'text-pink-500'
+                : muted
             }`}
           >
-            <span className="block text-base mb-0.5">
-              {t.icon}
-            </span>
-
-            {t.label}
-
-            {tab === t.id && (
-              <div
-                className="absolute bottom-0 left-2 right-2 h-0.5 rounded-full"
-                style={{
-                  background:
-                    'linear-gradient(90deg,#f472b6,#f43f5e)',
-                }}
-              />
-            )}
+            {t.icon} {t.label}
           </button>
+
         ))}
       </nav>
 
-      {/* Main */}
-      <main className="max-w-2xl mx-auto px-4 py-5 pb-24">
+      {/* CONTENT */}
+      <main className="max-w-3xl mx-auto p-4 pb-24">
 
         {tab === 'dashboard' && (
           <Dashboard
@@ -360,8 +402,12 @@ function openAdd(type = 'expense') {
             monthExpense={monthExpense}
             monthBalance={monthBalance}
             categoryData={categoryData}
-            onAddIncome={() => openAdd('income')}
-            onAddExpense={() => openAdd('expense')}
+            onAddIncome={() =>
+              openAdd('income')
+            }
+            onAddExpense={() =>
+              openAdd('expense')
+            }
             onEdit={openEdit}
             onDelete={setDeleteConfirm}
           />
@@ -374,8 +420,12 @@ function openAdd(type = 'expense') {
             setFilterMonth={setFilterMonth}
             monthTxns={monthTxns}
             yearTxns={yearTxns}
-            onAddIncome={() => openAdd('income')}
-            onAddExpense={() => openAdd('expense')}
+            onAddIncome={() =>
+              openAdd('income')
+            }
+            onAddExpense={() =>
+              openAdd('expense')
+            }
             onEdit={openEdit}
             onDelete={setDeleteConfirm}
           />
@@ -413,20 +463,25 @@ function openAdd(type = 'expense') {
         )}
       </main>
 
-      {/* Modals */}
+      {/* MODAL */}
       <Modal
         modal={modal}
         form={form}
         setForm={setForm}
         onSubmit={submitForm}
-        onClose={() => setModal(null)}
+        onClose={() =>
+          setModal(null)
+        }
         dark={dark}
       />
 
+      {/* DELETE */}
       <DeleteConfirm
         id={deleteConfirm}
         onConfirm={deleteTxn}
-        onCancel={() => setDeleteConfirm(null)}
+        onCancel={() =>
+          setDeleteConfirm(null)
+        }
         dark={dark}
       />
     </div>
