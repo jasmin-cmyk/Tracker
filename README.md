@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # 🌸 Bloom Tracker
 
 A beautiful pink-themed Expense & Income Tracker built with React + Vite + Tailwind CSS.
@@ -5,7 +6,10 @@ A beautiful pink-themed Expense & Income Tracker built with React + Vite + Tailw
 ## Quick Start
 
 ### 1. Install Node.js
-Download from https://nodejs.org (LTS version recommended)
+Download from:
+https://nodejs.org
+
+(LTS version recommended)
 
 ### 2. Open in VS Code
 ```
@@ -72,3 +76,6 @@ bloom-tracker/
 - 💾 LocalStorage persistence — data never resets
 - 📱 Mobile responsive
 - 🧪 12 months of demo data pre-loaded for 2025
+=======
+# Tracker
+>>>>>>> 93f6fed47cee691c5d3ee11754c51e6d1c9bc8ea
